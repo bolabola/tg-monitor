@@ -295,6 +295,12 @@ export default function (ctx) {
 - **参数**：`ctx` 对象，包含 `text`（文本）、`forwardMedia`（是否转发媒体）、`channelConfig`（频道配置）、`message`（GramJS 原始消息）
 - **返回**：修改后的 `ctx`（继续 pipeline）或 `null`（跳过此消息）
 
+## 日志与内存
+
+- 会反复发生的错误（拉取失败、重连失败、翻译失败、gramjs 网络抖动等）按内容限流：同类错误 10 分钟内只打印一次，并附上被抑制的次数。gramjs 不再打印完整堆栈。
+- `ecosystem.config.cjs` 中设置了 `MALLOC_MMAP_THRESHOLD_` / `MALLOC_TRIM_THRESHOLD_`，避免转发媒体时产生 glibc 内存碎片导致 RSS 持续上涨；`max_memory_restart` 为 300M。
+- 生产环境建议安装 `pm2-logrotate`。运维细节和变更记录见 [AGENTS.md](AGENTS.md)。
+
 ## 项目结构
 
 ```
@@ -313,8 +319,11 @@ tg-monitor/
 │   ├── rate-limiter.js     # 令牌桶限流
 │   ├── state.js            # lastMessageId 持久化
 │   ├── translator.js       # DeepSeek 翻译
+│   ├── log-throttle.js     # 重复错误日志限流
+│   ├── telegram-logger.js  # gramjs 精简 logger（屏蔽堆栈转储）
 │   └── utils.js            # 公共工具函数
 └── handlers/
+    ├── blacklist.js         # 关键词黑名单处理器
     ├── translate.js         # 翻译处理器
     ├── noMedia.js           # 过滤媒体处理器
     ├── noVideo.js           # 过滤视频处理器
