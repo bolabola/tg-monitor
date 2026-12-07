@@ -4,8 +4,7 @@ module.exports = {
             name: 'tg-monitor',
             script: 'app.js',
             watch: false,
-            // 正常 RSS 约 130-200M；这里只作为兜底
-            max_memory_restart: '500M',
+            max_memory_restart: '300M',
             restart_delay: 5000,
             max_restarts: 50,
             autorestart: true,
