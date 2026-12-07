@@ -43,7 +43,11 @@ async function apiCall(method, body, isMultipart = false) {
             return res.data;
         } catch (err) {
             if (attempt === 5) {
-                console.error(`[tg] ${method} failed:`, err.response?.data || err.message);
+                const data = err.response?.data;
+                const detail = data?.description
+                    ? `${data.error_code ?? ''} ${data.description}`.trim()
+                    : err.message;
+                console.error(`[tg] ${method} failed: ${detail}`);
                 throw err;
             }
             const retryAfter = err.response?.data?.parameters?.retry_after || attempt;

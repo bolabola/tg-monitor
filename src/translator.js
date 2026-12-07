@@ -1,5 +1,6 @@
 import axios from 'axios';
 import config from './config.js';
+import { logThrottled, errorSummary } from './log-throttle.js';
 
 const CJK_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/g;
 const MIN_LENGTH = 2;
@@ -24,7 +25,7 @@ export function isChinese(text) {
 export async function translateToChinese(text) {
     const { apiKey, baseUrl, model } = config.deepseek;
     if (!apiKey) {
-        console.warn('⚠️ DEEPSEEK_API_KEY 未配置，跳过翻译');
+        logThrottled('translate:no-key', '⚠️ DEEPSEEK_API_KEY 未配置，跳过翻译', { level: 'warn', windowMs: 60 * 60_000 });
         return null;
     }
 
@@ -60,7 +61,12 @@ export async function translateToChinese(text) {
         console.log(`🌐 翻译: ${translated}`);
         return translated;
     } catch (err) {
-        console.error('❌ 翻译失败:', err.response?.data || err.message);
+        const apiError = err.response?.data?.error;
+        const status = err.response?.status ? `HTTP ${err.response.status} ` : '';
+        const detail = apiError
+            ? `${apiError.type || apiError.code || 'api_error'}: ${apiError.message || ''}`.trim()
+            : errorSummary(err);
+        logThrottled(`translate:${status}${detail}`, `❌ 翻译失败: ${status}${detail}`);
         return null;
     }
 }

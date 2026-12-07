@@ -9,6 +9,8 @@ import { forwardToAllTargets } from './forwarder.js';
 import { loadState, getLastMessageId, hasLastMessageId, setLastMessageId, flushState } from './state.js';
 import { MessageQueue } from './queue.js';
 import { normalizeId, labelNoteOrId } from './utils.js';
+import { logThrottled, errorSummary } from './log-throttle.js';
+import { QuietTelegramLogger } from './telegram-logger.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -161,7 +163,11 @@ async function fetchAll(enabledChannels, messageQueue) {
             try {
                 await fetchNewMessages(ch, messageQueue, 'periodic fetch');
             } catch (e) {
-                console.error(`[periodic fetch] ${labelNoteOrId(ch)} failed:`, e.message);
+                const summary = errorSummary(e);
+                logThrottled(
+                    `fetch:${normalizeId(ch.id)}:${summary}`,
+                    `[periodic fetch] ${labelNoteOrId(ch)} failed: ${summary}`
+                );
             }
 
             await new Promise(r => setTimeout(r, FETCH_STAGGER));
@@ -175,7 +181,11 @@ async function fetchChannel(ch, messageQueue) {
     try {
         await fetchNewMessages(ch, messageQueue, 'gap fetch');
     } catch (e) {
-        console.error(`[gap fetch] ${labelNoteOrId(ch)} failed:`, e.message);
+        const summary = errorSummary(e);
+        logThrottled(
+            `fetch:${normalizeId(ch.id)}:${summary}`,
+            `[gap fetch] ${labelNoteOrId(ch)} failed: ${summary}`
+        );
     }
 }
 
@@ -189,7 +199,8 @@ function startHeartbeat(enabledChannels, messageQueue) {
                 await fetchAll(enabledChannels, messageQueue);
             }
         } catch (err) {
-            console.error('telegram reconnect failed:', err.message);
+            const summary = errorSummary(err);
+            logThrottled(`reconnect:${summary}`, `telegram reconnect failed: ${summary}`);
         }
     }, 30_000);
 }
@@ -225,11 +236,15 @@ export const startMonitor = async () => {
 
     const stringSession = new StringSession(session);
     client = new TelegramClient(stringSession, apiId, apiHash, {
-        connectionRetries: Infinity
+        connectionRetries: Infinity,
+        baseLogger: new QuietTelegramLogger()
     });
 
     await client.start({
-        onError: err => console.error('Telegram Client Error:', err)
+        onError: err => {
+            const summary = errorSummary(err);
+            logThrottled(`client:${summary}`, `Telegram Client Error: ${summary}`);
+        }
     });
 
     console.log('telegram client connected');
@@ -353,7 +368,8 @@ export const startMonitor = async () => {
 
             messageQueue.enqueue(matched, message);
         } catch (error) {
-            console.error('failed to process pushed update:', error.message);
+            const summary = errorSummary(error);
+            logThrottled(`update:${summary}`, `failed to process pushed update: ${summary}`);
         }
     });
 
