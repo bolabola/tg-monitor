@@ -144,10 +144,21 @@ DEEPSEEK_API_KEY=
 TRANSLATE_PROVIDER=cloudflare
 CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_API_TOKEN=
-CLOUDFLARE_MODEL=@cf/deepseek-ai/deepseek-v4.1-flash-1017
+CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash
 ```
 
-默认的 [DeepSeek V4.1 Flash 1017](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/) 需要 Workers 付费计划或 AI Gateway 预付额度。可通过 `CLOUDFLARE_MODEL` 更换支持 `messages` 输入的文本生成模型。
+上例使用 [GLM-4.7-Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/)。程序会为这个模型关闭思考模式以减少额外输出。其他模型沿用各自的请求参数。省略 `CLOUDFLARE_MODEL` 时仍使用 [DeepSeek V4.1 Flash 1017](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/)，该模型需要 Workers 付费计划或 AI Gateway 预付额度。
+
+#### 节省翻译用量
+
+- 中文消息、纯链接、数字、表情、邮箱、IP 和常见链上地址直接转发。外文正文中带有链接或地址时，仍将完整原文交给翻译服务。
+- 同一服务、模型和原文的请求在各频道间共享。成功译文在内存中缓存 24 小时，最多保留 1000 条，重启后清空。并发请求只调用一次 API，失败或空译文不会缓存。
+
+#### 查看每日翻译用量
+
+在项目目录执行 `npm run usage`。按 UTC 日（北京时间每天 08:00 换日）、服务和模型显示请求次数、输入和输出 Token、预估 Neurons 及缺少用量的请求数。缓存命中和本地跳过不计为请求。
+
+统计从启用后开始，保存在 `.translation-usage.json`，每次更新保留最近 30 天的汇总，不包含消息或凭据。只累计 API 实际返回的用量。GLM-4.7-Flash 按[官方费率](https://developers.cloudflare.com/workers-ai/platform/pricing/)估算，每百万输入和输出 Token 分别消耗 5500 和 36400 Neurons。其他模型或完全缺少用量时显示 `—`。实际消耗以 Cloudflare 控制台为准。
 
 ---
 
@@ -338,6 +349,7 @@ tg-monitor/
 │   ├── rate-limiter.js     # 令牌桶限流
 │   ├── state.js            # lastMessageId 持久化
 │   ├── translator.js       # DeepSeek / Cloudflare Workers AI 翻译
+│   ├── translation-usage.js # 每日翻译用量和查询命令
 │   ├── log-throttle.js     # 重复错误日志限流
 │   ├── telegram-logger.js  # gramjs 精简 logger（屏蔽堆栈转储）
 │   └── utils.js            # 公共工具函数

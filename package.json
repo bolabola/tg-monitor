@@ -7,6 +7,7 @@
     "scripts": {
         "dev": "node app.js",
         "test": "node --test",
+        "usage": "node src/translation-usage.js",
         "start": "pm2 start ecosystem.config.cjs"
     },
     "dependencies": {

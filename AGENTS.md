@@ -30,6 +30,7 @@ pm2 delete tg-monitor && pm2 start ecosystem.config.cjs && pm2 save
 
 - 修改了 `ecosystem.config.cjs`（`env`、`max_memory_restart` 等）后，必须先 `pm2 delete` 再 `pm2 start ecosystem.config.cjs`，`pm2 restart` 不会重新读取这些配置。
 - 只改代码时，`pm2 restart tg-monitor` 就够了。
+- 查看每日翻译用量可执行 `sudo -iu bot bash -c '. ~/.nvm/nvm.sh && cd ~/tg-monitor && npm run usage'`。本机 `.translation-usage.json` 只存汇总，按 UTC 换日，重启后接续统计。
 
 ### 运行注意事项
 
@@ -47,6 +48,7 @@ pm2 delete tg-monitor && pm2 start ecosystem.config.cjs && pm2 save
 | 重连失败、客户端错误、推送更新处理失败 | `reconnect:` / `client:` / `update:` 前缀 | 10 分钟 |
 | 翻译失败（`translator.js`） | `translate:<服务>:<HTTP 状态 + 错误码>` | 10 分钟 |
 | 翻译配置缺失或无效（`translator.js`） | `translate:config:<原因>` | 1 小时 |
+| 翻译用量读写失败（`translation-usage.js`） | `translate:usage` | 10 分钟 |
 | gramjs 内部 warn/error（`telegram-logger.js`） | 消息原文 | 1 分钟 |
 | Node 进程 warning（`app.js`） | warning 文本 | 1 小时 |
 
@@ -70,6 +72,11 @@ pm2 delete tg-monitor && pm2 start ecosystem.config.cjs && pm2 save
 - DeepSeek 余额不足时翻译返回 402 `insufficient_balance_error`，消息会以原文转发。
 
 ## 变更记录
+
+### 2026-12-18 降低翻译用量并增加每日统计
+
+- Cloudflare 精简翻译提示词，GLM-4.7-Flash 关闭思考。跳过没有待译正文的消息，同一服务和模型下合并相同请求，译文在内存中最多缓存 1000 条、有效 24 小时。
+- `npm run usage` 查看最近 30 天的 Token 统计和 GLM-4.7-Flash 预估 Neurons。用量缺失单独计数，统计异常不会中断转发。
 
 ### 2026-12-18 新增 Cloudflare Workers AI 翻译
 
