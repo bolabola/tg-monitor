@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { TranslationUsage, GLM_FLASH } from '../src/translation-usage.js';
+import { TranslationUsage, GEMMA_4_26B, GLM_FLASH } from '../src/translation-usage.js';
 
 const usage = { prompt_tokens: 100, completion_tokens: 60, total_tokens: 160 };
 const day = new Date('2026-12-18T23:59:59Z');
@@ -45,6 +45,17 @@ test('服务和模型分开统计，缺失用量不当成零，未知模型不�
     assert.equal(rows[1].outputTokens, 60);
     assert.equal(rows[2].inputTokens, 100);
     assert(rows.every(row => row.estimatedNeurons === undefined));
+});
+
+test('优先累加 Cloudflare API 实报的 usage.neurons', t => {
+    const stats = new TranslationUsage(temporaryFile(t));
+    stats.record('cloudflare', GEMMA_4_26B, { prompt_tokens: 131, completion_tokens: 37, neurons: 2.2 }, day);
+    stats.record('cloudflare', GEMMA_4_26B, { prompt_tokens: 186, completion_tokens: 99, neurons: 4.3 }, day);
+    const [row] = stats.read();
+    assert.equal(row.model, GEMMA_4_26B);
+    assert.equal(row.inputTokens, 317);
+    assert.equal(row.outputTokens, 136);
+    assert.equal(row.estimatedNeurons, 6.5);
 });
 
 test('只保留最近 30 个 UTC 日的用量', t => {

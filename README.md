@@ -144,10 +144,10 @@ DEEPSEEK_API_KEY=
 TRANSLATE_PROVIDER=cloudflare
 CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_API_TOKEN=
-CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash
+CLOUDFLARE_MODEL=@cf/google/gemma-4-26b-a4b-it
 ```
 
-上例使用 [GLM-4.7-Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/)。程序会为这个模型关闭思考模式以减少额外输出。其他模型沿用各自的请求参数。省略 `CLOUDFLARE_MODEL` 时仍使用 [DeepSeek V4.1 Flash 1017](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/)，该模型需要 Workers 付费计划或 AI Gateway 预付额度。
+上例使用 [Gemma 4 26B A4B IT](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/)。程序会为 Gemma 4 26B 和 GLM-4.7-Flash 关闭思考模式以降低延迟与用量，其他模型沿用各自的请求参数。省略 `CLOUDFLARE_MODEL` 时仍使用 [DeepSeek V4.1 Flash 1017](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/)，该模型需要 Workers 付费计划或 AI Gateway 预付额度。
 
 #### 节省翻译用量
 
@@ -158,7 +158,7 @@ CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash
 
 在项目目录执行 `npm run usage`。按 UTC 日（北京时间每天 08:00 换日）、服务和模型显示请求次数、输入和输出 Token、预估 Neurons 及缺少用量的请求数。缓存命中和本地跳过不计为请求。
 
-统计从启用后开始，保存在 `.translation-usage.json`，每次更新保留最近 30 天的汇总，不包含消息或凭据。只累计 API 实际返回的用量。GLM-4.7-Flash 按[官方费率](https://developers.cloudflare.com/workers-ai/platform/pricing/)估算，每百万输入和输出 Token 分别消耗 5500 和 36400 Neurons。其他模型或完全缺少用量时显示 `—`。实际消耗以 Cloudflare 控制台为准。
+统计从启用后开始，保存在 `.translation-usage.json`，每次更新保留最近 30 天的汇总，不包含消息或凭据。只累计 API 实际返回的用量：Cloudflare 返回 `usage.neurons` 时直接累加，否则 GLM-4.7-Flash 按[官方费率](https://developers.cloudflare.com/workers-ai/platform/pricing/)估算（每百万输入和输出 Token 分别消耗 5500 和 36400 Neurons）。其他模型或完全缺少用量时显示 `—`。实际消耗以 Cloudflare 控制台为准。
 
 ---
 

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { logThrottled } from './log-throttle.js';
 
 export const GLM_FLASH = '@cf/zai-org/glm-4.7-flash';
+export const GEMMA_4_26B = '@cf/google/gemma-4-26b-a4b-it';
 const USAGE_FILE = fileURLToPath(new URL('../.translation-usage.json', import.meta.url));
 const DAY_MS = 86_400_000;
 
@@ -35,10 +36,13 @@ export class TranslationUsage {
             row.requests++;
             const input = usage?.prompt_tokens ?? usage?.input_tokens;
             const output = usage?.completion_tokens ?? usage?.output_tokens;
+            const neurons = usage?.neurons;
             if (Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0) {
                 row.inputTokens += input;
                 row.outputTokens += output;
-                if (provider === 'cloudflare' && model === GLM_FLASH) {
+                if (provider === 'cloudflare' && typeof neurons === 'number' && Number.isFinite(neurons) && neurons >= 0) {
+                    row.estimatedNeurons = (row.estimatedNeurons || 0) + neurons;
+                } else if (provider === 'cloudflare' && model === GLM_FLASH) {
                     // https://developers.cloudflare.com/workers-ai/platform/pricing/
                     row.estimatedNeurons = (row.inputTokens * 5500 + row.outputTokens * 36400) / 1_000_000;
                 }

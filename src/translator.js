@@ -4,7 +4,9 @@ import axios from 'axios';
 import config from './config.js';
 import { logThrottled } from './log-throttle.js';
 import { cleanTranslation } from './translation-cleanup.js';
-import { GLM_FLASH, translationUsage } from './translation-usage.js';
+import { GEMMA_4_26B, GLM_FLASH, translationUsage } from './translation-usage.js';
+
+const THINKING_DISABLED_MODELS = new Set([GLM_FLASH, GEMMA_4_26B]);
 
 const CJK_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/g;
 const MIN_LENGTH = 2;
@@ -57,6 +59,18 @@ function translationMessages(text) {
     ];
 }
 
+function normalizeForCompare(text) {
+    return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function isUntranslated(source, translated) {
+    if (!needsTranslation(source) || !needsTranslation(translated)) return false;
+    const sourceCjk = source.match(CJK_REGEX)?.length || 0;
+    const translatedCjk = translated.match(CJK_REGEX)?.length || 0;
+    if (translatedCjk > sourceCjk) return false;
+    return normalizeForCompare(translated) === normalizeForCompare(source);
+}
+
 function buildTranslationRequest(text) {
     if (config.translateProvider === 'cloudflare') {
         const { accountId, apiToken, model } = config.cloudflare;
@@ -69,7 +83,7 @@ function buildTranslationRequest(text) {
             token: apiToken,
             body: {
                 messages: translationMessages(text),
-                ...(model === GLM_FLASH && { chat_template_kwargs: { enable_thinking: false } })
+                ...(THINKING_DISABLED_MODELS.has(model) && { chat_template_kwargs: { enable_thinking: false } })
             }
         };
     }
@@ -125,6 +139,7 @@ async function fetchTranslation(provider, request, source) {
     const content = result?.choices?.[0]?.message?.content ?? result?.response;
     const translated = typeof content === 'string' ? cleanTranslation(source, content) : '';
     if (!translated) return translationFailed(res, 'empty_translation');
+    if (isUntranslated(source, translated)) return translationFailed(res, 'untranslated');
 
     console.log(`🌐 翻译: ${translated}`);
     return translated;

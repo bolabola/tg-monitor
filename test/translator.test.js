@@ -36,14 +36,16 @@ test('Cloudflare 使用指定账号和模型，只将聊天结果中的译文交
     assert.deepEqual(body.messages[1], { role: 'user', content: 'Hello!' });
 });
 
-test('只有 GLM-4.7-Flash 关闭思考，按 API 的实际用量记账', async () => {
-    config.cloudflare.model = '@cf/zai-org/glm-4.7-flash';
+test('GLM-4.7-Flash 和 Gemma 4 26B 关闭思考，按 API 的实际用量记账', async () => {
     const usage = { prompt_tokens: 29, completion_tokens: 8 };
     axios.post.mock.mockImplementation(async () => ({ data: { result: { response: '你好', usage } } }));
-    assert.equal(await autoTranslate('Hello'), '你好');
-    const [, body] = axios.post.mock.calls[0].arguments;
-    assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
-    assert.deepEqual(translationUsage.record.mock.calls[0].arguments, ['cloudflare', config.cloudflare.model, usage]);
+    for (const model of ['@cf/zai-org/glm-4.7-flash', '@cf/google/gemma-4-26b-a4b-it']) {
+        config.cloudflare.model = model;
+        assert.equal(await autoTranslate('Hello'), '你好');
+        const [, body] = axios.post.mock.calls.at(-1).arguments;
+        assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
+        assert.deepEqual(translationUsage.record.mock.calls.at(-1).arguments, ['cloudflare', model, usage]);
+    }
 });
 
 test('Cloudflare 兼容 result.response 格式', async () => {
@@ -206,6 +208,26 @@ test('缓存最多保留 1000 条，先淘汰最早的译文', async () => {
     assert.equal(axios.post.mock.callCount(), 1001);
     await autoTranslate('Test 0');
     assert.equal(axios.post.mock.callCount(), 1002);
+});
+
+test('模型原样复读英文时视为未翻译，计入用量且不缓存', async () => {
+    const source = 'UKRAINE PRES ZELENSKY: UKRAINE WILL WORK WITH THE WHITE HOUSE';
+    axios.post.mock.mockImplementation(async () => ({
+        status: 200,
+        data: { result: { choices: [{ message: { content: source + '  ' } }] } }
+    }));
+    assert.equal(await translateToChinese(source), null);
+    assert.equal(await autoTranslate(source), source);
+    assert.equal(axios.post.mock.callCount(), 2);
+    assert.equal(translationUsage.record.mock.callCount(), 2);
+    assert.match(console.error.mock.calls[0].arguments[0], /untranslated/);
+
+    axios.post.mock.mockImplementation(async () => ({
+        status: 200,
+        data: { result: { choices: [{ message: { content: '乌克兰总统泽连斯基：乌克兰将与白宫合作' } }] } }
+    }));
+    assert.equal(await autoTranslate(source), '乌克兰总统泽连斯基：乌克兰将与白宫合作');
+    assert.equal(axios.post.mock.callCount(), 3);
 });
 
 test('Cloudflare 报错或返回空译文时保留原文，不切换服务', async () => {

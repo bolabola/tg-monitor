@@ -73,6 +73,12 @@ pm2 delete tg-monitor && pm2 start ecosystem.config.cjs && pm2 save
 
 ## 变更记录
 
+### 2026-12-18 切换 Cloudflare 模型至 Gemma 4 26B 并拦截未翻译复读
+
+- `@cf/zai-org/glm-4.7-flash` 在关闭思考并配合当前忠实翻译提示词时，容易原样复读英文快讯/财报且偶发错译数字，线上切换为 `@cf/google/gemma-4-26b-a4b-it` 并在 `.env` / `.env.example` 中标注。
+- 为 `@cf/google/gemma-4-26b-a4b-it` 开启 `chat_template_kwargs: { enable_thinking: false }`（默认思考耗时 10–30s 且易超时）。
+- `translator.js` 增加未翻译复读检测（返回与原文一致且未译出中文时记为 `untranslated` 失败且不写入缓存）；`translation-usage.js` 优先累加 Cloudflare API 实报的 `usage.neurons`。
+
 ### 2026-12-18 减少翻译时附加的说明和表情
 
 - Cloudflare 和 DeepSeek 共用忠实翻译提示词。转发和缓存前，对照原文清理额外的翻译标题、末尾译注和多出的表情。
