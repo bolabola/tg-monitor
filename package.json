@@ -6,6 +6,7 @@
     "main": "app.js",
     "scripts": {
         "dev": "node app.js",
+        "test": "node --test",
         "start": "pm2 start ecosystem.config.cjs"
     },
     "dependencies": {

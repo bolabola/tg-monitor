@@ -8,7 +8,7 @@
 
 - 与 wxbot 同机部署，运行用户 `bot`（非 root），目录 `/home/bot/tg-monitor`。
 - 机器是 ARM（aarch64）；Node v25.9.0 由 nvm 安装，使用 PM2 6；systemd 单元 `pm2-bot` 负责开机拉起。
-- 不监听任何端口，只有出站连接：MTProto 连接到 Telegram DC，Bot API 连接 `api.telegram.org`，翻译请求发往 DeepSeek。
+- 不监听任何端口，只有出站连接：MTProto 连接到 Telegram DC，Bot API 连接 `api.telegram.org`，翻译默认发往 DeepSeek，可通过 `TRANSLATE_PROVIDER=cloudflare` 切换到 Cloudflare Workers AI。
 - 不在仓库中、需要随机器保存的文件：
   - `.env`：凭据和 `TELEGRAM_SESSION`
   - `channels.config.json`
@@ -45,7 +45,8 @@ pm2 delete tg-monitor && pm2 start ecosystem.config.cjs && pm2 save
 | --- | --- | --- |
 | 定时拉取 / 补拉失败（`monitor.js`） | `fetch:<频道>:<错误摘要>` | 10 分钟 |
 | 重连失败、客户端错误、推送更新处理失败 | `reconnect:` / `client:` / `update:` 前缀 | 10 分钟 |
-| 翻译失败（`translator.js`） | `translate:<HTTP 状态 + 错误类型>` | 10 分钟 |
+| 翻译失败（`translator.js`） | `translate:<服务>:<HTTP 状态 + 错误码>` | 10 分钟 |
+| 翻译配置缺失或无效（`translator.js`） | `translate:config:<原因>` | 1 小时 |
 | gramjs 内部 warn/error（`telegram-logger.js`） | 消息原文 | 1 分钟 |
 | Node 进程 warning（`app.js`） | warning 文本 | 1 小时 |
 
@@ -69,6 +70,11 @@ pm2 delete tg-monitor && pm2 start ecosystem.config.cjs && pm2 save
 - DeepSeek 余额不足时翻译返回 402 `insufficient_balance_error`，消息会以原文转发。
 
 ## 变更记录
+
+### 2026-12-18 新增 Cloudflare Workers AI 翻译
+
+- `translate` 处理器支持通过 `.env` 的 `TRANSLATE_PROVIDER` 切换服务，未设置时沿用 DeepSeek。Cloudflare 使用 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN` 和可选的 `CLOUDFLARE_MODEL`。
+- 服务报错或返回空译文时仍转发原文。运行 `npm test` 可离线验证两种服务的请求、响应和错误处理。
 
 ### 2026-12-08 迁移
 

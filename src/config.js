@@ -161,10 +161,16 @@ const config = {
         },
         channels: loadChannelConfig()
     },
+    translateProvider: process.env.TRANSLATE_PROVIDER?.trim().toLowerCase() || 'deepseek',
     deepseek: {
         apiKey: process.env.DEEPSEEK_API_KEY || '',
         baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
         model: process.env.DEEPSEEK_MODEL || 'deepseek-chat'
+    },
+    cloudflare: {
+        accountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
+        apiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() || '',
+        model: process.env.CLOUDFLARE_MODEL?.trim() || '@cf/deepseek-ai/deepseek-v4.1-flash-1017'
     }
 };
 

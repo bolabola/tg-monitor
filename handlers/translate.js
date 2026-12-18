@@ -1,9 +1,7 @@
 import { autoTranslate } from '../src/translator.js';
 
 /**
- * 翻译处理器 — 自动检测语言，非中文则调用 DeepSeek API 翻译
- *
- * 需要在 .env 中配置 DEEPSEEK_API_KEY
+ * 翻译处理器 — 非中文消息交给 .env 中 TRANSLATE_PROVIDER 指定的服务翻译。
  */
 export default async function (ctx) {
     if (ctx.text) ctx.text = await autoTranslate(ctx.text);

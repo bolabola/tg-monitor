@@ -123,16 +123,31 @@ curl "https://api.telegram.org/bot你的TOKEN/getUpdates" | jq '.result[-1].mess
 > - 超级群组和频道的 ID 以 `-100` 开头，如 `-1001234567890`
 > - 如果是论坛群组中的特定话题，还需要获取 `topicId`（在话题 URL 中可找到）
 
-### 5. 获取 DeepSeek API Key（可选）
+### 5. 配置翻译服务（可选）
 
-仅在 pipeline 中使用 `translate` 处理器时需要。
+仅在 pipeline 中使用 `translate` 处理器时需要。在 `.env` 中选择一个服务并填写对应凭据。切换服务后重启进程，频道配置无需改动。凭据缺失或翻译失败时会转发原文，不会把消息发送给另一个服务。
 
-1. 注册并登录 [https://platform.deepseek.com](https://platform.deepseek.com)
-2. 进入控制台 → API Keys → 创建新 Key
-3. 填入 `.env`：
-   ```
-   DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxx
-   ```
+#### DeepSeek（默认）
+
+登录 [DeepSeek 开放平台](https://platform.deepseek.com)，在 API Keys 中创建密钥。已有 DeepSeek 配置可继续使用。
+
+```dotenv
+TRANSLATE_PROVIDER=deepseek
+DEEPSEEK_API_KEY=
+```
+
+#### Cloudflare Workers AI
+
+按 [Workers AI REST API 指南](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) 获取 Account ID 并创建 Workers AI API Token。填入令牌本身，程序会自动添加 `Bearer` 前缀。
+
+```dotenv
+TRANSLATE_PROVIDER=cloudflare
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_MODEL=@cf/deepseek-ai/deepseek-v4.1-flash-1017
+```
+
+默认的 [DeepSeek V4.1 Flash 1017](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/) 需要 Workers 付费计划或 AI Gateway 预付额度。可通过 `CLOUDFLARE_MODEL` 更换支持 `messages` 输入的文本生成模型。
 
 ---
 
@@ -146,9 +161,13 @@ curl "https://api.telegram.org/bot你的TOKEN/getUpdates" | jq '.result[-1].mess
 | `TELEGRAM_SESSION` | MTProto Session 字符串 | 必填 |
 | `FETCH_INTERVAL_MS` | 定时拉取间隔（毫秒） | `5000` |
 | `FETCH_ON_START` | `true`：启动时用 `.state.json` 游标拉取离线区间；`false`：**将游标对齐到当前最新**，不处理停机期间的积压（定时拉取只跟之后的新消息） | `true` |
-| `DEEPSEEK_API_KEY` | DeepSeek API Key（翻译用） | 可选 |
+| `TRANSLATE_PROVIDER` | 翻译服务，可选 `deepseek` 或 `cloudflare` | `deepseek` |
+| `DEEPSEEK_API_KEY` | DeepSeek API Key | 使用 DeepSeek 翻译时必填 |
 | `DEEPSEEK_BASE_URL` | DeepSeek API 地址 | `https://api.deepseek.com` |
 | `DEEPSEEK_MODEL` | DeepSeek 模型 | `deepseek-chat` |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID | 使用 Cloudflare 翻译时必填 |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare Workers AI API Token | 使用 Cloudflare 翻译时必填 |
+| `CLOUDFLARE_MODEL` | Workers AI 模型 ID | `@cf/deepseek-ai/deepseek-v4.1-flash-1017` |
 
 ---
 
@@ -260,7 +279,7 @@ spam
 
 | 处理器 | 作用 |
 |--------|------|
-| `translate` | 检测语言，非中文自动翻译为中文（需配置 DeepSeek API Key） |
+| `translate` | 检测语言，通过 DeepSeek 或 Cloudflare Workers AI 将非中文消息翻译为简体中文 |
 | `noMedia` | 仅转发文本，不转发图片/视频/文件 |
 | `noVideo` | 视频消息只转发文本，不转发视频文件 |
 | `example` | 示例 — 只提取消息第一行 |
@@ -318,7 +337,7 @@ tg-monitor/
 │   ├── forwarder.js        # Bot API 转发
 │   ├── rate-limiter.js     # 令牌桶限流
 │   ├── state.js            # lastMessageId 持久化
-│   ├── translator.js       # DeepSeek 翻译
+│   ├── translator.js       # DeepSeek / Cloudflare Workers AI 翻译
 │   ├── log-throttle.js     # 重复错误日志限流
 │   ├── telegram-logger.js  # gramjs 精简 logger（屏蔽堆栈转储）
 │   └── utils.js            # 公共工具函数
